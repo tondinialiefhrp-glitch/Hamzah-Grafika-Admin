@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hamzah Grafika - Ultra Management Suite</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Library untuk konversi HTML ke Gambar -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; scroll-behavior: smooth; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        
+        /* CSS KHUSUS CETAK (PRINT) */
+        @media print {
+            body * { visibility: hidden; }
+            #printable-area, #printable-area * { visibility: visible; }
+            #printable-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                margin: 0 !important;
+                padding: 20px !important;
+            }
+            .no-print { display: none !important; }
+        }
+
+        .active-tab {
+            background-color: #0f172a;
+            color: white;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        /* STAMP RUBBER STYLE */
+        .stamp {
+            padding: 8px 30px;
+            font-size: 2.2rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            transform: rotate(-12deg);
+            border-radius: 14px;
+            opacity: 0.15;
+            pointer-events: none;
+            z-index: 5;
+            border: 8px double;
+            position: absolute;
+            mix-blend-mode: multiply;
+            letter-spacing: 3px;
+            white-space: nowrap;
+        }
+        .stamp-lunas { border-color: #059669; color: #059669; }
+        .stamp-batal { border-color: #dc2626; color: #dc2626; }
+        .stamp-proses { border-color: #d97706; color: #d97706; }
+        .stamp-tagihan { border-color: #475569; color: #475569; }
+
+        /* Toast Notification */
+        #toast {
+            position: fixed;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 999;
+        }
+        #toast.show { transform: translateX(-50%) translateY(0); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen pb-20 lg:pb-0">
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="bg-slate-900 text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3">
+        <i id="toast-icon" data-lucide="check-circle" class="w-5 h-5 text-emerald-400"></i>
+        <span id="toast-msg" class="text-xs font-black uppercase tracking-widest">Pesan Berhasil</span>
+    </div>
+
+    <!-- SIDEBAR -->
+    <aside class="hidden lg:flex fixed left-0 top-0 h-screen w-72 bg-white border-r border-slate-200 flex-col p-8 z-40 no-print">
+        <div class="flex items-center space-x-3 mb-12">
+            <div id="main-logo-container" class="w-12 h-12"></div>
+            <div>
+                <h1 class="font-black text-xl tracking-tighter leading-none text-slate-900 uppercase">Hamzah</h1>
+                <p class="text-[10px] font-bold text-blue-600 tracking-[0.2em] uppercase mt-1">Grafika Digital</p>
+            </div>
+        </div>
+
+        <nav class="flex-1 space-y-2">
+            <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn active-tab w-full flex items-center space-x-3 px-5 py-4 rounded-2xl transition-all font-bold text-sm">
+                <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                <span>Ringkasan Bisnis</span>
+            </button>
+            <button onclick="clearFormAndSwitch('new-order')" id="nav-new-order" class="nav-btn w-full flex items-center space-x-3 px-5 py-4 rounded-2xl transition-all font-bold text-sm text-slate-400 hover:bg-slate-50">
+                <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                <span>Input Pesanan Baru</span>
+            </button>
+            <button onclick="switchTab('history')" id="nav-history" class="nav-btn w-full flex items-center space-x-3 px-5 py-4 rounded-2xl transition-all font-bold text-sm text-slate-400 hover:bg-slate-50">
+                <i data-lucide="history" class="w-5 h-5"></i>
+                <span>Data Transaksi</span>
+            </button>
+            <div class="pt-8 mt-8 border-t border-slate-100">
+                <button onclick="exportData()" class="w-full flex items-center space-x-3 px-5 py-3 rounded-xl text-slate-400 hover:text-blue-600 transition-all font-bold text-[10px] uppercase tracking-widest">
+                    <i data-lucide="download-cloud" class="w-4 h-4"></i>
+                    <span>Backup Database</span>
+                </button>
+            </div>
+        </nav>
+
+        <div class="mt-auto p-6 bg-slate-900 rounded-[2.5rem] text-white">
+            <p class="text-[10px] font-black uppercase tracking-widest opacity-60 mb-2 leading-none">Manager Operasional</p>
+            <p class="font-bold italic text-sm">Tondini Alief Harahap</p>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="lg:ml-72 p-6 md:p-10 pb-32 no-print">
+        <header class="flex justify-between items-end mb-10 max-w-5xl mx-auto">
+            <div>
+                <p class="text-blue-600 font-black text-[10px] uppercase tracking-[0.4em] mb-1">Electronic Billing System</p>
+                <h2 id="page-title" class="text-4xl font-black tracking-tight tracking-tighter">Ringkasan Bisnis</h2>
+            </div>
+            <div class="hidden md:flex items-center space-x-3 bg-white px-5 py-3 rounded-2xl border border-slate-100 shadow-sm">
+                <i data-lucide="calendar" class="w-4 h-4 text-blue-600"></i>
+                <span id="current-date" class="text-sm font-bold italic text-slate-600"></span>
+            </div>
+        </header>
+
+        <!-- DASHBOARD VIEW -->
+        <section id="tab-dashboard" class="tab-content space-y-8 animate-in fade-in max-w-5xl mx-auto">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm relative overflow-hidden">
+                    <div class="absolute -right-4 -top-4 w-24 h-24 bg-blue-50 rounded-full opacity-50"></div>
+                    <i data-lucide="trending-up" class="w-10 h-10 text-blue-600 mb-6 bg-blue-50 p-2 rounded-xl"></i>
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Omzet Selesai</p>
+                    <h3 id="stat-omzet" class="text-3xl font-black mt-2 text-slate-900 tracking-tight italic">Rp 0</h3>
+                </div>
+                <div class="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm">
+                    <i data-lucide="check-circle" class="w-10 h-10 text-emerald-500 mb-6 bg-emerald-50 p-2 rounded-xl"></i>
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Order Lunas</p>
+                    <h3 id="stat-orders" class="text-3xl font-black mt-2 text-slate-900 tracking-tight">0</h3>
+                </div>
+                <div class="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm">
+                    <i data-lucide="clock" class="w-10 h-10 text-amber-500 mb-6 bg-amber-50 p-2 rounded-xl"></i>
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Order Aktif (Proses)</p>
+                    <h3 id="stat-pending" class="text-3xl font-black mt-2 text-slate-900 tracking-tight">0</h3>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-[3rem] p-10 border border-slate-100 shadow-sm">
+                <div class="flex justify-between items-center mb-8">
+                    <h3 class="text-2xl font-black tracking-tight flex items-center gap-3">
+                        <span class="w-2 h-8 bg-blue-600 rounded-full"></span>
+                        Aktivitas Terakhir
+                    </h3>
+                    <button onclick="switchTab('history')" class="text-xs font-black text-blue-600 uppercase tracking-widest hover:underline underline-offset-4 italic">Semua Transaksi</button>
+                </div>
+                <div id="recent-orders-list" class="space-y-4"></div>
+            </div>
+        </section>
+
+        <!-- NEW ORDER VIEW -->
+        <section id="tab-new-order" class="tab-content hidden space-y-8 animate-in slide-in-from-bottom-8 max-w-4xl mx-auto">
+            <div class="bg-white rounded-[3rem] p-10 md:p-14 shadow-2xl shadow-blue-100/10 border border-slate-100">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
+                    <div>
+                        <label class="text-[10px] font-black uppercase tracking-[0.3em] text-slate-400 mb-4 block ml-2 italic">Identitas Pelanggan</label>
+                        <input type="text" id="input-customer" placeholder="Nama Pelanggan..." class="w-full px-8 py-6 rounded-3xl bg-slate-50 border-2 border-transparent focus:border-blue-500 focus:bg-white outline-none transition-all font-black text-xl shadow-inner">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-black uppercase tracking-[0.3em] text-slate-400 mb-4 block ml-2 italic">Status Awal</label>
+                        <select id="input-status" class="w-full px-8 py-6 rounded-3xl bg-slate-50 border-2 border-transparent focus:border-blue-500 focus:bg-white outline-none transition-all font-black text-lg shadow-inner appearance-none">
+                            <option value="TERBIT">BELUM BAYAR (TAGIHAN)</option>
+                            <option value="PROSES">SEDANG DIPROSES</option>
+                            <option value="SUKSES">LUNAS & SELESAI</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-12">
+                    <div class="flex justify-between items-center mb-8">
+                        <label class="text-[10px] font-black uppercase tracking-[0.3em] text-slate-400 block ml-2 text-blue-600 italic">Detail Item Pesanan</label>
+                        <button onclick="addNewRow()" class="px-6 py-3 bg-slate-900 text-white rounded-2xl hover:bg-black transition-all font-black text-[10px] uppercase tracking-widest flex items-center gap-2 shadow-lg">
+                            <i data-lucide="plus" class="w-4 h-4"></i> Tambah Baris
+                        </button>
+                    </div>
+                    <div id="items-container" class="space-y-4"></div>
+                </div>
+
+                <div class="pt-12 border-t border-slate-50">
+                    <div class="flex flex-col md:flex-row items-end justify-between gap-10">
+                         <div class="w-full md:w-64">
+                            <label class="text-[10px] font-black uppercase tracking-[0.3em] text-slate-400 mb-2 block italic">Potongan Diskon (Rp)</label>
+                            <input type="number" id="input-discount" value="0" oninput="updateGrand()" class="w-full px-6 py-4 rounded-2xl bg-slate-50 border-2 border-transparent focus:border-blue-500 focus:bg-white outline-none font-black text-lg shadow-inner text-red-500">
+                        </div>
+                        <div class="text-right">
+                            <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 italic">Total Tagihan Bersih</p>
+                            <h2 id="display-grand-total" class="text-5xl font-black text-slate-900 tracking-tighter italic">Rp 0</h2>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-14 flex flex-col md:flex-row gap-5">
+                    <button onclick="previewInvoiceDraft()" class="flex-1 py-6 border-2 border-slate-100 rounded-[2rem] font-black text-xs uppercase tracking-widest hover:bg-slate-50 transition-all flex items-center justify-center gap-3">
+                        <i data-lucide="eye" class="w-5 h-5"></i> Cek Tampilan
+                    </button>
+                    <button id="btn-save-order" onclick="saveFinalOrder()" class="flex-1 py-6 bg-slate-900 text-white rounded-[2rem] font-black text-xs uppercase tracking-widest shadow-2xl shadow-slate-400 hover:bg-black transition-all flex items-center justify-center gap-3">
+                        <i data-lucide="save" class="w-5 h-5"></i> <span id="text-save-order">Simpan Transaksi</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- HISTORY VIEW -->
+        <section id="tab-history" class="tab-content hidden animate-in fade-in duration-500 max-w-5xl mx-auto">
+            <div class="bg-white rounded-[3rem] border border-slate-100 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50/50 border-b border-slate-100">
+                                <th class="px-10 py-6 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">ID Faktur</th>
+                                <th class="px-10 py-6 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Pelanggan</th>
+                                <th class="px-10 py-6 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] text-right">Total</th>
+                                <th class="px-10 py-6 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] text-center">Status</th>
+                                <th class="px-10 py-6 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-table-body" class="divide-y divide-slate-50 font-medium"></tbody>
+                    </table>
+                </div>
+                <div id="history-empty-state" class="hidden py-32 text-center text-slate-200">
+                    <i data-lucide="inbox" class="w-16 h-16 mx-auto mb-4 opacity-20"></i>
+                    <p class="font-black text-xs uppercase tracking-[0.3em]">Data Kosong</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MOBILE NAV -->
+    <nav class="lg:hidden fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-2xl border-t border-slate-100 px-10 py-6 flex justify-between items-center z-50 no-print">
+        <button onclick="switchTab('dashboard')" class="mobile-nav-btn text-slate-900 transition-all"><i data-lucide="layout-dashboard" class="w-7 h-7"></i></button>
+        <button onclick="clearFormAndSwitch('new-order')" class="p-5 bg-slate-900 text-white rounded-[2rem] shadow-2xl -mt-14 border-4 border-slate-50 transform hover:scale-105 transition-all"><i data-lucide="plus" class="w-8 h-8"></i></button>
+        <button onclick="switchTab('history')" class="mobile-nav-btn text-slate-300 transition-all"><i data-lucide="history" class="w-7 h-7"></i></button>
+    </nav>
+
+    <!-- MODAL FAKTUR/KWITANSI -->
+    <div id="invoice-modal" class="fixed inset-0 bg-slate-900/90 backdrop-blur-md z-[100] hidden flex items-center justify-center p-4 no-print overflow-y-auto">
+        <div class="bg-white w-full max-w-3xl rounded-[3.5rem] shadow-2xl overflow-hidden relative animate-in zoom-in-95 duration-300 my-auto">
+            
+            <div class="absolute top-10 right-10 z-20 flex gap-2 no-print">
+                <button onclick="downloadJPG()" class="p-4 bg-emerald-600 text-white rounded-2xl hover:bg-emerald-700 transition-all shadow-xl flex items-center gap-2 font-black text-[10px] uppercase tracking-widest italic">
+                    <i data-lucide="image" class="w-5 h-5"></i> Simpan JPG
+                </button>
+                <button onclick="window.print()" class="p-4 bg-slate-900 text-white rounded-2xl hover:scale-105 transition-all shadow-xl flex items-center gap-2 font-black text-[10px] uppercase tracking-widest italic">
+                    <i data-lucide="printer" class="w-5 h-5"></i> Cetak PDF
+                </button>
+                <button onclick="closeInvoice()" class="p-4 bg-slate-100 text-slate-900 rounded-2xl hover:bg-slate-200 transition-all"><i data-lucide="x" class="w-6 h-6"></i></button>
+            </div>
+
+            <div id="printable-area" class="p-10 md:p-14 text-slate-800 bg-white relative">
+                <div class="absolute top-0 left-0 right-0 h-3 bg-gradient-to-r from-blue-500 via-purple-500 to-orange-500"></div>
+
+                <!-- Cap Dinamis (Dirapikan ke tengah tabel, tidak menimpa kotak total) -->
+                <div id="invoice-stamp-container" class="absolute top-[42%] left-1/2 -translate-x-1/2 -translate-y-1/2 hidden z-0 pointer-events-none">
+                    <div id="active-stamp" class="stamp">DRAFT</div>
+                </div>
+
+                <div class="flex justify-between items-start mb-12 pt-4 relative z-10">
+                    <div class="space-y-6">
+                        <div class="flex items-center gap-6">
+                            <div id="invoice-logo-container" class="w-20 h-20"></div>
+                            <div>
+                                <h2 class="text-3xl font-black tracking-tighter text-slate-900 leading-none uppercase">Hamzah Grafika</h2>
+                                <p class="text-[10px] font-black text-blue-600 tracking-[0.3em] uppercase mt-2">Digital Creative & Printing</p>
+                            </div>
+                        </div>
+                        <div class="text-[10px] font-bold text-slate-500 leading-relaxed max-w-[320px]">
+                            Jalan Pancing V Lingkungan 2 Kelurahan Besar Kecamatan Medan Labuhan<br>
+                            WA: <span class="text-slate-900 font-black">0895-1288-1186</span><br>
+                            Email: <span class="text-slate-900 font-black">tondinialiefhrp@gmail.com</span>
+                        </div>
+                    </div>
+                    <div class="text-right space-y-4">
+                        <div id="doc-type-label" class="inline-block px-3 py-1.5 bg-slate-900 text-white text-[9px] font-black rounded-lg uppercase tracking-[0.2em]">Dokumen Digital</div>
+                        <div>
+                            <p class="text-[9px] font-black text-slate-300 uppercase tracking-widest leading-none">Nomor:</p>
+                            <p id="inv-id" class="text-lg font-black italic text-slate-900 tracking-tight"></p>
+                        </div>
+                        <div>
+                            <p class="text-[9px] font-black text-slate-300 uppercase tracking-widest leading-none">Tanggal:</p>
+                            <p id="inv-date" class="text-xs font-black text-slate-800"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-6 bg-slate-50 rounded-[2rem] border border-slate-100 mb-10 relative z-10 flex justify-between items-center">
+                    <div>
+                        <p class="text-[9px] font-black text-slate-400 uppercase tracking-[0.3em] mb-1">Ditagihkan Kepada:</p>
+                        <p id="inv-customer" class="text-2xl font-black text-slate-900 leading-tight"></p>
+                    </div>
+                    <div class="text-right">
+                         <p class="text-[9px] font-black text-slate-400 uppercase tracking-[0.3em] mb-1">Status Pembayaran:</p>
+                         <p id="inv-status-text" class="text-sm font-black text-blue-600 italic uppercase"></p>
+                    </div>
+                </div>
+
+                <div class="mb-10 relative z-10">
+                    <table class="w-full">
+                        <thead>
+                            <tr class="border-b-2 border-slate-900 text-[10px] font-black uppercase tracking-[0.3em]">
+                                <th class="py-4 text-left">Deskripsi Layanan</th>
+                                <th class="py-4 text-center w-16">Jml</th>
+                                <th class="py-4 text-right w-32">Satuan</th>
+                                <th class="py-4 text-right w-36">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inv-items-body" class="divide-y divide-slate-100 font-bold"></tbody>
+                        <tfoot>
+                            <tr id="row-discount" class="border-t border-slate-200">
+                                <td colspan="3" class="py-4 text-right text-[10px] font-black text-slate-400 uppercase tracking-widest">Potongan Diskon:</td>
+                                <td id="inv-discount" class="py-4 text-right font-black text-red-500 italic text-sm"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Lapisan Z-INDEX Tinggi (Z-20) Agar Tetap Terlihat Di Atas Stempel -->
+                <div class="flex justify-end pt-8 border-t-2 border-slate-900 relative z-20">
+                    <div class="w-72 bg-slate-900 p-5 rounded-2xl text-white flex justify-between items-center shadow-xl">
+                        <span class="text-[10px] font-black uppercase tracking-[0.3em] opacity-60">Total Bersih:</span>
+                        <span id="inv-total" class="text-xl font-black leading-none italic"></span>
+                    </div>
+                </div>
+
+                <div class="mt-10 p-6 bg-blue-50/50 rounded-[2.5rem] border border-blue-100 flex flex-col md:flex-row items-center justify-between gap-6 relative z-10">
+                    <div class="flex-1">
+                        <p class="text-[9px] font-black text-blue-800 uppercase tracking-[0.3em] mb-4">Metode Pembayaran</p>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1 leading-none italic">Bank BCA:</p>
+                                <p class="text-xl font-black tracking-widest text-slate-900">8195536771</p>
+                            </div>
+                            <div>
+                                <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1 leading-none italic">E-Wallet:</p>
+                                <p class="text-xl font-black tracking-widest text-slate-900 leading-none">089512881186</p>
+                            </div>
+                        </div>
+                        <p class="text-[10px] font-black text-blue-600 uppercase mt-4 tracking-widest italic">A.N. TONDINI ALIEF HARAHAP</p>
+                    </div>
+                    <div class="w-20 h-20 bg-white p-3 rounded-2xl border border-blue-100 flex flex-col items-center justify-center">
+                        <i data-lucide="qr-code" class="w-8 h-8 text-slate-300"></i>
+                    </div>
+                </div>
+
+                <div class="mt-12 flex justify-between items-end relative z-10">
+                    <div class="text-[9px] font-bold text-slate-400 italic max-w-sm leading-relaxed border-l-4 border-slate-100 pl-4">
+                        Pesanan diproses setelah status transaksi SUKSES LUNAS.<br>
+                        Bukti bayar silakan kirim ke WhatsApp Admin.<br>
+                        Terima kasih atas kepercayaan Anda.
+                    </div>
+                    <div class="text-center w-64">
+                        <p class="text-[9px] font-black text-slate-300 uppercase tracking-[0.4em] mb-16 italic">Hormat Kami,</p>
+                        <p class="text-lg font-black underline uppercase tracking-[0.1em] text-slate-900 italic leading-none mb-1">Tondini Alief H.</p>
+                        <p class="text-[8px] font-black text-blue-600 uppercase tracking-[0.3em]">Operational Manager</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-8 bg-slate-50 flex gap-4 no-print border-t border-slate-100">
+               <button onclick="shareWA()" class="flex-1 py-5 bg-blue-600 text-white rounded-[1.5rem] font-black text-xs uppercase tracking-widest shadow-xl shadow-blue-500/20 hover:bg-blue-700 transition-all flex items-center justify-center gap-2">
+                   <i data-lucide="share-2" class="w-5 h-5"></i> Kirim Pesan WhatsApp
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA STATE ---
+        let orders = JSON.parse(localStorage.getItem('hg_ultra_suite_v9')) || [];
+        let inputItems = [{ id: Date.now(), name: '', qty: 1, price: 0 }];
+        let editingOrderId = null;
+
+        const logoSVG = `
+            <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full drop-shadow-sm">
+                <defs>
+                    <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#00AEEF" />
+                        <stop offset="50%" stop-color="#8E2DE2" />
+                        <stop offset="100%" stop-color="#F7941D" />
+                    </linearGradient>
+                </defs>
+                <rect x="15" y="15" width="70" height="70" rx="26" fill="white" />
+                <path d="M35 25V75M35 50H65M65 25V75" stroke="url(#logoGrad)" stroke-width="12" stroke-linecap="round" />
+                <circle cx="78" cy="22" r="6" fill="#F7941D" />
+                <circle cx="73" cy="17" r="4" fill="#F7941D" opacity="0.6" />
+            </svg>
+        `;
+
+        // --- CORE FUNCTIONS ---
+        window.onload = () => {
+            document.getElementById('main-logo-container').innerHTML = logoSVG;
+            document.getElementById('invoice-logo-container').innerHTML = logoSVG;
+            updateClock();
+            renderDashboard();
+            renderInputRows();
+            lucide.createIcons();
+        };
+
+        function showToast(msg, type = 'success') {
+            const t = document.getElementById('toast');
+            const m = document.getElementById('toast-msg');
+            const i = document.getElementById('toast-icon');
+            m.innerText = msg;
+            i.setAttribute('data-lucide', type === 'success' ? 'check-circle' : 'alert-circle');
+            i.className = `w-5 h-5 ${type === 'success' ? 'text-emerald-400' : 'text-red-400'}`;
+            lucide.createIcons();
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('current-date').innerText = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + " • " + now.toLocaleTimeString('id-ID');
+            setTimeout(updateClock, 1000);
+        }
+
+        function switchTab(id) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+            document.getElementById('tab-' + id).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('active-tab');
+                btn.classList.add('text-slate-400', 'hover:bg-slate-50');
+            });
+            document.getElementById('nav-' + id).classList.add('active-tab');
+            document.getElementById('nav-' + id).classList.remove('text-slate-400', 'hover:bg-slate-50');
+
+            if (id === 'history') renderHistory();
+            if (id === 'dashboard') renderDashboard();
+            document.getElementById('page-title').innerText = id === 'dashboard' ? 'Ringkasan Bisnis' : (id === 'history' ? 'Data Transaksi' : 'Input Pesanan');
+            lucide.createIcons();
+        }
+
+        function renderInputRows() {
+            const container = document.getElementById('items-container');
+            container.innerHTML = '';
+            inputItems.forEach(item => {
+                const div = document.createElement('div');
+                div.className = "grid grid-cols-12 gap-3 items-center group animate-in slide-in-from-left-2";
+                div.innerHTML = `
+                    <div class="col-span-12 md:col-span-6">
+                        <input type="text" placeholder="Layanan (Cetak Spanduk, dll)" value="${item.name}" oninput="updateItem(${item.id}, 'name', this.value)" class="w-full px-6 py-5 rounded-3xl bg-slate-50 border-2 border-transparent focus:border-blue-500 focus:bg-white outline-none text-sm font-bold shadow-inner">
+                    </div>
+                    <div class="col-span-4 md:col-span-2">
+                        <input type="number" value="${item.qty}" oninput="updateItem(${item.id}, 'qty', this.value)" class="w-full px-4 py-5 rounded-3xl bg-slate-50 border-2 border-transparent focus:border-blue-500 focus:bg-white text-center text-sm font-black shadow-inner">
+                    </div>
+                    <div class="col-span-6 md:col-span-3">
+                        <input type="number" placeholder="Harga" value="${item.price || ''}" oninput="updateItem(${item.id}, 'price', this.value)" class="w-full px-6 py-5 rounded-3xl bg-slate-50 border-2 border-transparent focus:border-blue-500 focus:bg-white text-sm font-black shadow-inner">
+                    </div>
+                    <div class="col-span-2 md:col-span-1 flex justify-center">
+                        <button onclick="removeRow(${item.id})" class="p-3 text-slate-200 hover:text-red-500 transition-all"><i data-lucide="trash-2" class="w-5 h-5"></i></button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+            updateGrand();
+            lucide.createIcons();
+        }
+
+        function addNewRow() {
+            inputItems.push({ id: Date.now(), name: '', qty: 1, price: 0 });
+            renderInputRows();
+        }
+
+        function removeRow(id) {
+            if (inputItems.length > 1) {
+                inputItems = inputItems.filter(i => i.id !== id);
+                renderInputRows();
+            }
+        }
+
+        function updateItem(id, field, value) {
+            const item = inputItems.find(i => i.id === id);
+            if (item) item[field] = field === 'name' ? value : (parseFloat(value) || 0);
+            updateGrand();
+        }
+
+        function updateGrand() {
+            const subtotal = inputItems.reduce((acc, i) => acc + (i.qty * i.price), 0);
+            const disc = parseFloat(document.getElementById('input-discount').value) || 0;
+            const total = Math.max(0, subtotal - disc);
+            document.getElementById('display-grand-total').innerText = `Rp ${total.toLocaleString()}`;
+            return total;
+        }
+
+        function clearFormAndSwitch(tabId) {
+            editingOrderId = null;
+            document.getElementById('input-customer').value = '';
+            document.getElementById('input-status').value = 'TERBIT';
+            document.getElementById('input-discount').value = '0';
+            inputItems = [{ id: Date.now(), name: '', qty: 1, price: 0 }];
+            document.getElementById('text-save-order').innerText = "Simpan Transaksi";
+            renderInputRows();
+            switchTab(tabId);
+        }
+
+        function saveFinalOrder() {
+            const cust = document.getElementById('input-customer').value;
+            const status = document.getElementById('input-status').value;
+            const discount = parseFloat(document.getElementById('input-discount').value) || 0;
+            if (!cust || inputItems.some(i => !i.name)) {
+                showToast("Data belum lengkap!", "error");
+                return;
+            }
+            const total = updateGrand();
+            if (editingOrderId) {
+                const idx = orders.findIndex(o => o.id === editingOrderId);
+                if (idx !== -1) {
+                    orders[idx] = { ...orders[idx], customer: cust, status, discount, total, items: JSON.parse(JSON.stringify(inputItems)) };
+                }
+                editingOrderId = null;
+            } else {
+                const now = new Date();
+                const code = now.getDate().toString().padStart(2,'0') + (now.getMonth()+1).toString().padStart(2,'0') + now.getFullYear();
+                orders.unshift({
+                    id: `HG/${code}/${Math.floor(100 + Math.random() * 899)}`,
+                    customer: cust,
+                    date: now.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+                    total, discount, items: JSON.parse(JSON.stringify(inputItems)), status
+                });
+            }
+            localStorage.setItem('hg_ultra_suite_v9', JSON.stringify(orders));
+            showToast("Berhasil Disimpan");
+            clearFormAndSwitch('history');
+        }
+
+        function editOrder(id) {
+            const o = orders.find(x => x.id === id);
+            if (!o) return;
+            editingOrderId = id;
+            document.getElementById('input-customer').value = o.customer;
+            document.getElementById('input-status').value = o.status;
+            document.getElementById('input-discount').value = o.discount || 0;
+            inputItems = JSON.parse(JSON.stringify(o.items));
+            document.getElementById('text-save-order').innerText = "Update Transaksi";
+            renderInputRows();
+            switchTab('new-order');
+        }
+
+        function updateStatus(id, newStatus) {
+            const o = orders.find(x => x.id === id);
+            if (o) {
+                o.status = newStatus;
+                localStorage.setItem('hg_ultra_suite_v9', JSON.stringify(orders));
+                renderHistory();
+                renderDashboard();
+                showToast(`Status: ${newStatus}`);
+            }
+        }
+
+        function deleteOrder(id) {
+            if (confirm("Hapus permanen?")) {
+                orders = orders.filter(o => o.id !== id);
+                localStorage.setItem('hg_ultra_suite_v9', JSON.stringify(orders));
+                renderHistory();
+                renderDashboard();
+            }
+        }
+
+        function renderDashboard() {
+            const sukses = orders.filter(o => o.status === 'SUKSES');
+            const pro = orders.filter(o => o.status === 'PROSES');
+            document.getElementById('stat-omzet').innerText = `Rp ${sukses.reduce((a,o)=>a+o.total,0).toLocaleString()}`;
+            document.getElementById('stat-orders').innerText = sukses.length;
+            document.getElementById('stat-pending').innerText = pro.length;
+            const list = document.getElementById('recent-orders-list');
+            if (!orders.length) {
+                list.innerHTML = `<div class="py-12 text-center text-slate-300 font-bold italic text-[10px]">Belum Ada Aktivitas</div>`;
+            } else {
+                list.innerHTML = orders.slice(0, 4).map(o => `
+                    <div onclick="openInvoice('${o.id}')" class="flex items-center justify-between p-6 bg-slate-50/50 rounded-[2rem] border border-transparent hover:border-blue-100 hover:bg-white cursor-pointer transition-all shadow-sm">
+                        <div class="flex items-center gap-5">
+                            <div class="w-12 h-12 bg-white rounded-xl shadow-sm flex items-center justify-center font-black italic text-slate-300">HG</div>
+                            <div>
+                                <p class="font-black text-slate-900 leading-none">${o.customer}</p>
+                                <p class="text-[9px] font-black text-slate-400 uppercase mt-2">${o.id} • <span class="${o.status==='SUKSES'?'text-emerald-500':'text-amber-500'}">${o.status}</span></p>
+                            </div>
+                        </div>
+                        <p class="font-black text-slate-900 italic">Rp ${o.total.toLocaleString()}</p>
+                    </div>
+                `).join('');
+            }
+            lucide.createIcons();
+        }
+
+        function renderHistory() {
+            const body = document.getElementById('history-table-body');
+            const empty = document.getElementById('history-empty-state');
+            if (!orders.length) { body.innerHTML = ''; empty.classList.remove('hidden'); }
+            else {
+                empty.classList.add('hidden');
+                body.innerHTML = orders.map(o => `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="px-10 py-7 font-black text-xs text-blue-600 italic">${o.id}</td>
+                        <td class="px-10 py-7">
+                            <p class="font-black text-sm text-slate-800 leading-none">${o.customer}</p>
+                            <p class="text-[9px] font-bold text-slate-400 mt-1.5 uppercase">${o.date}</p>
+                        </td>
+                        <td class="px-10 py-7 text-right font-black text-sm italic">Rp ${o.total.toLocaleString()}</td>
+                        <td class="px-10 py-7 text-center">
+                            <span class="px-3 py-1 rounded-lg text-[8px] font-black uppercase tracking-widest ${o.status==='SUKSES'?'bg-emerald-100 text-emerald-700':o.status==='PROSES'?'bg-amber-100 text-amber-700':'bg-slate-900 text-white'}">${o.status}</span>
+                        </td>
+                        <td class="px-10 py-7 text-center">
+                            <div class="flex justify-center gap-1.5">
+                                <button onclick="openInvoice('${o.id}')" class="p-2.5 bg-white border rounded-xl text-slate-400 hover:text-blue-600 shadow-sm"><i data-lucide="printer" class="w-4 h-4"></i></button>
+                                ${o.status!=='SUKSES' && o.status!=='DIBATALKAN' ? `
+                                    <button onclick="editOrder('${o.id}')" class="p-2.5 bg-white border rounded-xl text-blue-600 hover:bg-blue-50 shadow-sm"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
+                                    <button onclick="updateStatus('${o.id}', 'SUKSES')" class="p-2.5 bg-emerald-50 border rounded-xl text-emerald-600 hover:bg-emerald-600 hover:text-white shadow-sm"><i data-lucide="check" class="w-4 h-4"></i></button>
+                                ` : `<button onclick="deleteOrder('${o.id}')" class="p-2.5 bg-red-50 border rounded-xl text-red-600 hover:bg-red-600 hover:text-white"><i data-lucide="trash-2" class="w-4 h-4"></i></button>`}
+                            </div>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+            lucide.createIcons();
+        }
+
+        // --- INVOICE RENDER LOGIC (FIXED) ---
+        function renderInvoiceToUI(o) {
+            document.getElementById('inv-id').innerText = o.id;
+            document.getElementById('inv-date').innerText = o.date;
+            document.getElementById('inv-customer').innerText = o.customer.toUpperCase();
+            document.getElementById('inv-total').innerText = `Rp ${o.total.toLocaleString()}`;
+            document.getElementById('inv-status-text').innerText = o.status;
+            
+            if (o.discount > 0) {
+                document.getElementById('row-discount').classList.remove('hidden');
+                document.getElementById('inv-discount').innerText = `- Rp ${o.discount.toLocaleString()}`;
+            } else {
+                document.getElementById('row-discount').classList.add('hidden');
+            }
+
+            document.getElementById('inv-items-body').innerHTML = o.items.map(i => `
+                <tr class="text-xs font-bold">
+                    <td class="py-4 text-slate-700 leading-snug">${i.name}</td>
+                    <td class="py-4 text-center text-slate-400">${i.qty}</td>
+                    <td class="py-4 text-right text-slate-400 font-medium italic">Rp ${i.price.toLocaleString()}</td>
+                    <td class="py-4 text-right font-black">Rp ${(i.qty * i.price).toLocaleString()}</td>
+                </tr>
+            `).join('');
+
+            const stampContainer = document.getElementById('invoice-stamp-container');
+            const stamp = document.getElementById('active-stamp');
+            const docLabel = document.getElementById('doc-type-label');
+            stampContainer.classList.remove('hidden');
+            stamp.className = 'stamp';
+
+            if (o.status === 'SUKSES') {
+                stamp.classList.add('stamp-lunas');
+                stamp.innerText = "SUKSES LUNAS";
+                docLabel.innerText = "Kwitansi Pelunasan Resmi";
+            } else if (o.status === 'DIBATALKAN') {
+                stamp.classList.add('stamp-batal');
+                stamp.innerText = "DIBATALKAN";
+                docLabel.innerText = "Faktur Dibatalkan";
+            } else if (o.status === 'PROSES') {
+                stamp.classList.add('stamp-proses');
+                stamp.innerText = "DALAM PROSES";
+                docLabel.innerText = "Invoice Tagihan Aktif";
+            } else {
+                stamp.classList.add('stamp-tagihan');
+                stamp.innerText = "TAGIHAN";
+                docLabel.innerText = "Invoice Tagihan Digital";
+            }
+
+            document.getElementById('invoice-modal').classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+            lucide.createIcons();
+        }
+
+        function openInvoice(id) {
+            const o = orders.find(x => x.id === id);
+            if (o) renderInvoiceToUI(o);
+        }
+
+        function previewInvoiceDraft() {
+            const customer = document.getElementById('input-customer').value || "PRATINJAU KLIEN";
+            const status = document.getElementById('input-status').value;
+            const discount = parseFloat(document.getElementById('input-discount').value) || 0;
+            const total = updateGrand();
+            const draft = { 
+                id: "DRAFT/HG/2026", 
+                customer, 
+                date: "Pratinjau " + new Date().toLocaleTimeString(), 
+                total, 
+                discount, 
+                items: JSON.parse(JSON.stringify(inputItems)), 
+                status 
+            };
+            renderInvoiceToUI(draft);
+        }
+
+        function closeInvoice() {
+            document.getElementById('invoice-modal').classList.add('hidden');
+            document.body.style.overflow = 'auto';
+        }
+
+        function downloadJPG() {
+            const el = document.getElementById('printable-area');
+            const id = document.getElementById('inv-id').innerText.replace(/\//g, '-');
+            showToast("Generating Image...");
+            html2canvas(el, { scale: 2.5, backgroundColor: "#ffffff" }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `Invoice-${id}.jpg`;
+                link.href = canvas.toDataURL('image/jpeg', 0.92);
+                link.click();
+                showToast("Berhasil Diunduh");
+            });
+        }
+
+        function shareWA() {
+            const id = document.getElementById('inv-id').innerText;
+            const cust = document.getElementById('inv-customer').innerText;
+            const total = document.getElementById('inv-total').innerText;
+            const msg = `*Invoice - Hamzah Grafika*\n\nPelanggan: *${cust}*\nNo: ${id}\nTotal: *${total}*\n\nBCA: 8195536771 (Tondini Alief H.)\nTerima kasih!`;
+            window.open(`https://wa.me/089512881186?text=${encodeURIComponent(msg)}`);
+        }
+
+        function exportData() {
+            const data = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(orders));
+            const dl = document.createElement('a');
+            dl.setAttribute("href", data); dl.setAttribute("download", `db_hg_${Date.now()}.json`);
+            dl.click();
+        }
+    </script>
+</body>
+</html>
